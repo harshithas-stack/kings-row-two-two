@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>King's Row: Multiplayer 4 in a Row</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap');
+        body {
+            font-family: 'Cinzel', serif;
+            background: #f0f4f8;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .board-container {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            background-color: #3b2c21;
+            border: 10px solid #c9b147;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 15px rgba(255, 255, 255, 0.2);
+            aspect-ratio: 7 / 6;
+        }
+        .cell-hole {
+            width: 85%;
+            height: 85%;
+            border-radius: 50%;
+            background-color: #5d4037;
+            transition: background-color 0.3s ease-in-out;
+            box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+        }
+        .token {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            transition: all 0.5s cubic-bezier(0.5, 0, 0.5, 1.5);
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.5);
+            line-height: 1;
+        }
+        .token-p1 {
+            background: linear-gradient(145deg, #a73737, #7c2626); /* Royal Red */
+            box-shadow: 0 0 15px #a73737, inset 0 0 10px rgba(255, 255, 255, 0.3);
+            color: #ffd700;
+        }
+        .token-p2 {
+            background: linear-gradient(145deg, #476a87, #355370); /* Royal Blue */
+            box-shadow: 0 0 15px #476a87, inset 0 0 10px rgba(255, 255, 255, 0.3);
+            color: #ffd700;
+        }
+        .column-area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            cursor: pointer;
+        }
+        .column-area:hover .cell-hole {
+            background-color: #4e382d;
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <div id="app-container" class="w-full max-w-4xl bg-white rounded-xl shadow-2xl p-6 md:p-10 border-4 border-gray-300 text-gray-800">
+        
+        <header class="text-center mb-8">
+            <h1 class="text-5xl font-extrabold text-[#c9b147] tracking-wider mb-2">KING'S ROW</h1>
+            <p class="text-xl text-gray-600">4-In-A-Row: Multiplayer & Local</p>
+        </header>
+
+        <!-- Home/Setup Screens -->
+        <div id="setup-screen" class="space-y-6 max-w-sm mx-auto p-4 bg-gray-100 rounded-lg shadow-md">
+            <h2 class="text-2xl font-bold text-center text-gray-700">Select Mode</h2>
+
+            <div class="flex flex-col space-y-4">
+                <button onclick="showMultiplayerSetup()" class="p-4 text-white bg-green-700 rounded-xl font-bold hover:bg-green-800 transition duration-150 shadow-lg text-lg">
+                    🌐 Online Multiplayer
+                </button>
+                <button onclick="startLocalGame('LOCAL_PVP')" class="p-4 text-white bg-red-700 rounded-xl font-bold hover:bg-red-800 transition duration-150 shadow-lg text-lg">
+                    👑 Local Player vs Player
+                </button>
+                <button onclick="startLocalGame('LOCAL_PVE')" class="p-4 text-white bg-blue-700 rounded-xl font-bold hover:bg-blue-800 transition duration-150 shadow-lg text-lg">
+                    🤖 Local Player vs Robot
+                </button>
+            </div>
+            <p id="setup-message" class="text-center font-semibold text-green-600 min-h-[1.5rem] mt-4"></p>
+        </div>
+
+        <!-- Multiplayer Setup Screen -->
+        <div id="multiplayer-setup-screen" class="hidden space-y-6 max-w-sm mx-auto p-4 bg-gray-100 rounded-lg shadow-md">
+            <h2 class="text-2xl font-bold text-center text-gray-700">Join or Create Room</h2>
+            <input id="room-id-input" type="text" placeholder="Enter Room Code (e.g., GAME123)" class="w-full p-3 border border-gray-300 rounded-lg text-center font-mono uppercase">
+            
+            <button onclick="handleRoomAction()" class="p-4 w-full text-white bg-green-600 rounded-xl font-bold hover:bg-green-700 transition duration-150 shadow-lg text-lg">
+                Join or Create Game
+            </button>
+            <button onclick="resetGame()" class="p-3 w-full text-white bg-gray-500 rounded-lg font-bold hover:bg-gray-600 transition duration-150 shadow-md">
+                Back to Menu
+            </button>
+             <p id="multiplayer-status" class="text-center font-semibold text-blue-600 min-h-[1.5rem] mt-4">Connecting to server...</p>
+        </div>
+        
+        <!-- Game Screen -->
+        <div id="game-screen" class="hidden">
+            
+            <!-- Status Bar -->
+            <div id="turn-status-card" class="p-5 rounded-xl border-l-8 mb-6 text-center shadow-lg bg-gray-50">
+                <p id="current-player-display" class="text-3xl font-extrabold text-red-700 mb-2">
+                    Initializing...
+                </p>
+                <div id="game-info-line" class="text-lg text-gray-600"></div>
+                <div id="user-role-line" class="text-sm font-mono mt-2 p-1 bg-yellow-100 rounded"></div>
+            </div>
+
+            <!-- Game Board -->
+            <div id="game-board" class="w-full max-w-2xl mx-auto">
+                <div id="drop-indicators" class="grid grid-cols-7 gap-1.5 mb-2">
+                    <!-- Drop targets generated here -->
+                </div>
+                <div id="board-grid" class="board-container mx-auto">
+                    <!-- Board cells generated here -->
+                </div>
+            </div>
+            
+            <div class="mt-8 text-center">
+                 <button onclick="resetGame()" class="p-3 text-white bg-gray-600 rounded-lg font-bold hover:bg-gray-700 transition duration-150 shadow-md">
+                    End Game / Back to Menu
+                </button>
+            </div>
+        </div>
+
+        <!-- Modal for Game Over -->
+        <div id="game-over-modal" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm z-50 hidden items-center justify-center">
+            <div class="bg-white p-8 rounded-xl border-4 border-[#c9b147] shadow-2xl text-center max-w-sm w-full">
+                <h2 id="modal-title" class="text-4xl text-[#c9b147] mb-4 font-bold">VICTORY!</h2>
+                <p id="modal-message" class="text-xl text-gray-800 mb-6"></p>
+                <button onclick="resetGame()" class="p-3 w-full text-white bg-red-600 rounded-lg font-bold hover:bg-red-700 transition duration-150 shadow-md">
+                    Return to Menu
+                </button>
+            </div>
+        </div>
+        
+    </div>
+
+    <!-- Firebase Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, getDoc, collection, updateDoc, query, where, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // Expose Firebase functions globally for use in the script block
+        window.firebase = {
+            initializeApp, getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged,
+            getFirestore, doc, setDoc, onSnapshot, getDoc, collection, updateDoc, setLogLevel
+        };
+    </script>
+    
+    <script>
+        // --- Game Constants ---
+        const ROWS = 6;
+        const COLS = 7;
+        const WIN_LENGTH = 4;
+        const PLAYER_INFO = {
+            1: { color: 'red', tokenClass: 'token-p1', symbol: '👑', role: 'King (Player 1)' },
+            2: { color: 'blue', tokenClass: 'token-p2', symbol: '👸', role: 'Queen (Robot 2)' }
+        };
+        const AI_DELAY_MS = 800;
+        
+        // --- Global Firebase State ---
+        let db = null;
+        let auth = null;
+        let unsubscribeSnapshot = null;
+        let currentUserId = null;
+        let isAuthReady = false;
+
+        // --- Game State Variables ---
+        let gameState = {
+            board: null, // 6x7 array of 0, 1, or 2
+            currentPlayer: 1,
+            status: 'setup', // 'setup', 'multiplayer_setup', 'active', 'finished'
+            mode: null, // 'LOCAL_PVP', 'LOCAL_PVE', 'ONLINE_PVP'
+            roomId: null,
+            playerRole: null, // 1 or 2 (only for ONLINE_PVP)
+            lastMove: null 
+        };
+
+        // --- Initialization & Auth ---
+        window.onload = async function() {
+            firebase.setLogLevel('debug'); 
+            
+            // Get Canvas environment variables
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            let firebaseConfig;
+            try {
+                 firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+            } catch (e) {
+                 console.error("Firebase config is invalid.");
+                 document.getElementById('multiplayer-status').textContent = "Error: Invalid Firebase configuration.";
+                 return;
+            }
+
+            if (!firebaseConfig.apiKey) {
+                document.getElementById('multiplayer-status').textContent = "Multiplayer disabled: Firebase config missing.";
+                return; 
+            }
+
+            // Initialize Firebase
+            const app = firebase.initializeApp(firebaseConfig);
+            db = firebase.getFirestore(app);
+            auth = firebase.getAuth(app);
+            
+            // Sign in (use custom token if provided, otherwise sign in anonymously)
+            const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+            
+            try {
+                if (initialAuthToken) {
+                    await firebase.signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await firebase.signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Firebase authentication failed:", error);
+                document.getElementById('multiplayer-status').textContent = "Authentication failed. Check console.";
+                return;
+            }
+
+            firebase.onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    currentUserId = user.uid;
+                    isAuthReady = true;
+                    document.getElementById('multiplayer-status').textContent = `Authenticated. User ID: ${currentUserId.substring(0, 8)}...`;
+                } else {
+                    currentUserId = null;
+                    isAuthReady = true;
+                    document.getElementById('multiplayer-status').textContent = "Authenticated Anonymously.";
+                }
+                resetGame(); // Start at setup screen
+            });
+        }
+        
+        // --- Game Flow Control ---
+
+        function showMultiplayerSetup() {
+            if (!isAuthReady) {
+                updateSetupStatus("Authenticating... Please wait.", 'yellow');
+                return;
+            }
+            gameState.status = 'multiplayer_setup';
+            hideAllScreens();
+            document.getElementById('multiplayer-setup-screen').classList.remove('hidden');
+        }
+
+        function startLocalGame(mode) {
+            gameState.mode = mode;
+            gameState.board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+            gameState.currentPlayer = 1;
+            gameState.status = 'active';
+            gameState.roomId = null;
+            gameState.playerRole = 1; // Always P1 in local games
+            
+            hideAllScreens();
+            document.getElementById('game-screen').classList.remove('hidden');
+            
+            document.getElementById('game-info-line').textContent = `Mode: ${mode === 'LOCAL_PVE' ? 'Player vs Robot' : 'Local PVP'}`;
+            document.getElementById('user-role-line').textContent = `You are playing a local game.`;
+
+            renderUI();
+        }
+
+        function resetGame() {
+            if (unsubscribeSnapshot) {
+                unsubscribeSnapshot(); // Stop listening to the previous room
+                unsubscribeSnapshot = null;
+            }
+
+            gameState.status = 'setup';
+            gameState.mode = null;
+            gameState.board = null;
+            gameState.roomId = null;
+            gameState.playerRole = null;
+            
+            hideAllScreens();
+            document.getElementById('setup-screen').classList.remove('hidden');
+            updateSetupStatus("Welcome back to the King's Row.");
+        }
+
+        function hideAllScreens() {
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('multiplayer-setup-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('game-over-modal').classList.add('hidden');
+            document.getElementById('game-over-modal').classList.remove('flex');
+        }
+
+        // --- Multiplayer Functions (Firebase) ---
+
+        function getRoomPath(roomId) {
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            return firebase.doc(db, `/artifacts/${appId}/public/data/connect_four_rooms/${roomId}`);
+        }
+
+        async function handleRoomAction() {
+            const roomId = document.getElementById('room-id-input').value.trim().toUpperCase();
+            if (!roomId) {
+                document.getElementById('multiplayer-status').textContent = "Please enter a valid Room Code.";
+                return;
+            }
+
+            document.getElementById('multiplayer-status').textContent = `Searching for room ${roomId}...`;
+            
+            const roomRef = getRoomPath(roomId);
+            const roomSnap = await firebase.getDoc(roomRef);
+
+            if (roomSnap.exists()) {
+                // Room exists, try to join
+                await joinRoom(roomId, roomSnap.data());
+            } else {
+                // Room does not exist, create it
+                await createRoom(roomId);
+            }
+        }
+
+        async function createRoom(roomId) {
+            const initialBoard = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+            
+            const roomData = {
+                board: JSON.stringify(initialBoard), // Store as string due to Firestore limits on nested arrays
+                currentPlayer: 1,
+                status: 'waiting', // Waiting for Player 2
+                player1Id: currentUserId,
+                player2Id: null,
+                lastMove: JSON.stringify({r: -1, c: -1}),
+                winMessage: ''
+            };
+
+            try {
+                const roomRef = getRoomPath(roomId);
+                await firebase.setDoc(roomRef, roomData);
+                gameState.playerRole = 1;
+                startMultiplayerGame(roomId);
+            } catch (e) {
+                console.error("Error creating room: ", e);
+                document.getElementById('multiplayer-status').textContent = "Error creating room. Try a different code.";
+            }
+        }
+
+        async function joinRoom(roomId, roomData) {
+            if (roomData.player1Id === currentUserId || roomData.player2Id === currentUserId) {
+                // Rejoining
+                gameState.playerRole = roomData.player1Id === currentUserId ? 1 : 2;
+                startMultiplayerGame(roomId);
+                return;
+            }
+
+            if (roomData.player2Id !== null) {
+                document.getElementById('multiplayer-status').textContent = "Room is full. Try a different code.";
+                return;
+            }
+
+            // Join as Player 2
+            try {
+                const roomRef = getRoomPath(roomId);
+                await firebase.updateDoc(roomRef, {
+                    player2Id: currentUserId,
+                    status: 'active'
+                });
+                gameState.playerRole = 2;
+                startMultiplayerGame(roomId);
+            } catch (e) {
+                console.error("Error joining room: ", e);
+                document.getElementById('multiplayer-status').textContent = "Error joining room. Try again.";
+            }
+        }
+
+        function startMultiplayerGame(roomId) {
+            gameState.mode = 'ONLINE_PVP';
+            gameState.roomId = roomId;
+            gameState.status = 'active';
+
+            hideAllScreens();
+            document.getElementById('game-screen').classList.remove('hidden');
+
+            document.getElementById('game-info-line').textContent = `Room ID: ${roomId} | User ID: ${currentUserId.substring(0, 8)}...`;
+            document.getElementById('user-role-line').textContent = `You are ${PLAYER_INFO[gameState.playerRole].role} ${PLAYER_INFO[gameState.playerRole].symbol}`;
+            
+            // Setup real-time listener
+            const roomRef = getRoomPath(roomId);
+            unsubscribeSnapshot = firebase.onSnapshot(roomRef, (doc) => {
+                if (doc.exists()) {
+                    syncGameState(doc.data());
+                } else {
+                    // Room was deleted
+                    if (gameState.status !== 'setup') {
+                        showGameOverModal("Room Closed", "The game room no longer exists. Returning to menu.");
+                        resetGame();
+                    }
+                }
+            }, (error) => {
+                console.error("Snapshot error:", error);
+                // Handle snapshot error
+            });
+        }
+
+        function syncGameState(data) {
+            // Restore board from string
+            gameState.board = JSON.parse(data.board);
+            gameState.currentPlayer = data.currentPlayer;
+            gameState.status = data.status;
+            gameState.lastMove = JSON.parse(data.lastMove);
+
+            if (data.status === 'waiting') {
+                document.getElementById('current-player-display').innerHTML = `Waiting for Player 2 to join...`;
+                document.getElementById('current-player-display').style.color = '#c9b147';
+                document.getElementById('turn-status-card').style.borderLeftColor = '#c9b147';
+            } else if (data.status === 'finished') {
+                showGameOverModal(data.winMessage.includes('draw') ? "DRAW!" : "VICTORY!", data.winMessage);
+            } else {
+                renderUI();
+            }
+        }
+
+        async function updateRemoteBoard(newBoard, newPlayer, newStatus, lastMove = {r: -1, c: -1}, winMessage = '') {
+            if (gameState.mode !== 'ONLINE_PVP' || !gameState.roomId) return;
+            
+            const roomRef = getRoomPath(gameState.roomId);
+            const dataToUpdate = {
+                board: JSON.stringify(newBoard),
+                currentPlayer: newPlayer,
+                status: newStatus,
+                lastMove: JSON.stringify(lastMove),
+                winMessage: winMessage
+            };
+
+            try {
+                await firebase.updateDoc(roomRef, dataToUpdate);
+            } catch (e) {
+                console.error("Error updating remote board:", e);
+                // The onSnapshot will eventually catch the result of the move, so no need to update local state here
+            }
+        }
+
+        // --- Core Game Logic ---
+
+        /** Handles a token drop in a specified column. */
+        function dropToken(col) {
+            if (gameState.status !== 'active') return;
+
+            // Check turn ownership for multiplayer
+            if (gameState.mode === 'ONLINE_PVP' && gameState.currentPlayer !== gameState.playerRole) {
+                console.log("Multiplayer: Not your turn.");
+                return; // Not your turn
+            }
+
+            // Check turn ownership for PVE
+            if (gameState.mode === 'LOCAL_PVE' && gameState.currentPlayer === 2) {
+                console.log("PVE: It is AI's turn, click ignored.");
+                // This check prevents user clicks during AI turn, but allows AI's internal call to proceed.
+            }
+
+            let row = -1;
+            // Find the lowest empty row in the column
+            for (let r = ROWS - 1; r >= 0; r--) {
+                if (gameState.board[r][col] === 0) {
+                    row = r;
+                    break;
+                }
+            }
+
+            if (row === -1) {
+                // Column is full
+                console.log(`Column ${col} is full.`);
+                return;
+            }
+
+            // Make the move locally
+            const player = gameState.currentPlayer;
+            gameState.board[row][col] = player;
+            gameState.lastMove = {r: row, c: col};
+            console.log(`Player ${player} dropped token at [${row}, ${col}] in column ${col}.`);
+
+            // Check for game end conditions
+            let nextPlayer = player === 1 ? 2 : 1;
+            let nextStatus = 'active';
+            let winMessage = '';
+
+            if (checkWinCondition(gameState.board, row, col, player)) {
+                nextStatus = 'finished';
+                winMessage = `${PLAYER_INFO[player].role} connected 4 and takes the crown!`;
+            } else if (isBoardFull(gameState.board)) {
+                nextStatus = 'finished';
+                winMessage = "DRAW! The board is full. The war ends in a truce.";
+            }
+
+            if (gameState.mode === 'ONLINE_PVP') {
+                // Push update to Firestore
+                updateRemoteBoard(gameState.board, nextPlayer, nextStatus, gameState.lastMove, winMessage);
+            } else {
+                // Local game update
+                gameState.currentPlayer = nextPlayer;
+                gameState.status = nextStatus;
+
+                if (nextStatus === 'finished') {
+                    showGameOverModal(winMessage.includes('DRAW') ? "DRAW!" : "VICTORY!", winMessage);
+                } else {
+                    renderUI();
+
+                    // If PVE mode, trigger AI turn
+                    if (gameState.mode === 'LOCAL_PVE' && gameState.currentPlayer === 2) {
+                        console.log("PVE: Human move complete. Triggering AI turn...");
+                        handleAITurn();
+                    }
+                }
+            }
+        }
+
+        /** Checks for 4-in-a-row starting from the last placed token. (Same as original) */
+        function checkWinCondition(board, lastRow, lastCol, player) {
+            const directions = [
+                [0, 1], [1, 0], [1, 1], [1, -1]
+            ];
+            const countLine = (r, c, dr, dc) => {
+                let count = 0;
+                while (r >= 0 && r < ROWS && c >= 0 && c < COLS && board[r][c] === player) {
+                    count++;
+                    r += dr; c += dc;
+                }
+                return count;
+            };
+            for (const [dr, dc] of directions) {
+                const count1 = countLine(lastRow, lastCol, dr, dc);
+                const count2 = countLine(lastRow - dr, lastCol - dc, -dr, -dc);
+                if (count1 + count2 >= WIN_LENGTH) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Checks if the top row is full (indicating a draw). */
+        function isBoardFull(board) {
+            return board[0].every(cell => cell !== 0);
+        }
+
+        // --- AI Logic (Player 2) ---
+
+        /** Executes the AI's move in PVE mode. */
+        async function handleAITurn() {
+            console.log("AI Turn: Starting deliberation...");
+            renderUI(); // Render the board so P1 knows the AI is thinking
+            await new Promise(resolve => setTimeout(resolve, AI_DELAY_MS));
+
+            let boardCopy = JSON.parse(JSON.stringify(gameState.board));
+            let moveCol = -1;
+
+            // 1. Check for AI Win (Player 2)
+            moveCol = findStrategicMove(boardCopy, 2);
+            if (moveCol !== -1) { 
+                console.log(`AI Strategy: FOUND WINNING MOVE in column ${moveCol}`); 
+            }
+
+
+            // 2. Check for Player 1 Win (Blocking Move)
+            if (moveCol === -1) {
+                let blockCol = findStrategicMove(boardCopy, 1);
+                if (blockCol !== -1) {
+                    moveCol = blockCol;
+                    console.log(`AI Strategy: FOUND BLOCKING MOVE in column ${moveCol}`);
+                }
+            }
+            
+            // 3. Central Column Preference / Random Move
+            if (moveCol === -1) {
+                const availableCols = [];
+                for (let c = 0; c < COLS; c++) {
+                    if (boardCopy[0][c] === 0) availableCols.push(c);
+                }
+
+                console.log("AI Fallback: Checking available columns...", availableCols);
+
+                if (availableCols.length > 0) {
+                     // Simple preference for central columns
+                     const preferredCols = [3, 2, 4, 1, 5, 0, 6].filter(c => availableCols.includes(c));
+                     moveCol = preferredCols[0];
+                     console.log(`AI Strategy: Defaulting to preferred column ${moveCol}`);
+                } else {
+                     console.warn("AI Fallback FAILED: No available columns found. Board must be full.");
+                }
+            }
+
+            if (moveCol !== -1) {
+                console.log(`AI MOVE SUCCESS: Dropping token in column ${moveCol}`);
+                dropToken(moveCol); // Execute the move via the main drop function
+            } else {
+                console.error("AI MOVE FAILED: moveCol remains -1. Game should have ended or there's an internal error.");
+            }
+        }
+
+        /** Finds a winning move (for player) or blocking move (for opponent). */
+        function findStrategicMove(board, player) {
+            for (let c = 0; c < COLS; c++) {
+                let r = -1;
+                // Find the lowest empty row in this column
+                for (let row = ROWS - 1; row >= 0; row--) {
+                    if (board[row][c] === 0) {
+                        r = row;
+                        break;
+                    }
+                }
+
+                if (r !== -1) {
+                    // Temporarily place the token
+                    board[r][c] = player;
+                    
+                    // Check if this move wins
+                    if (checkWinCondition(board, r, c, player)) {
+                        board[r][c] = 0; // Undo move before returning
+                        return c;
+                    }
+                    
+                    board[r][c] = 0; // Undo move
+                }
+            }
+            return -1;
+        }
+
+
+        // --- UI Rendering ---
+
+        function renderUI() {
+            // Check if board data is present before rendering
+            if (!gameState.board || gameState.status !== 'active') return;
+
+            const player = gameState.currentPlayer;
+            const info = PLAYER_INFO[player];
+            
+            const displayEl = document.getElementById('current-player-display');
+            const cardEl = document.getElementById('turn-status-card');
+            
+            displayEl.textContent = `${info.role}'s Turn: ${info.symbol}`;
+            displayEl.style.color = player === 1 ? '#a73737' : '#476a87';
+            cardEl.style.borderLeftColor = player === 1 ? '#a73737' : '#476a87';
+
+            // Determine if the current user can click
+            let isClickable = false;
+            if (gameState.mode === 'LOCAL_PVP') {
+                isClickable = true;
+            } else if (gameState.mode === 'LOCAL_PVE' && gameState.currentPlayer === 1) {
+                isClickable = true;
+            } else if (gameState.mode === 'ONLINE_PVP' && gameState.currentPlayer === gameState.playerRole) {
+                isClickable = true;
+            }
+
+            const gridEl = document.getElementById('board-grid');
+            const indicatorsEl = document.getElementById('drop-indicators');
+            gridEl.innerHTML = '';
+            indicatorsEl.innerHTML = '';
+            
+            const board = gameState.board;
+
+            // 1. Render Drop Indicators (Top Row)
+            for (let c = 0; c < COLS; c++) {
+                const colFull = board[0][c] !== 0;
+                const indicator = document.createElement('div');
+                indicator.className = `flex justify-center h-4 text-3xl cursor-pointer ${colFull ? 'opacity-30' : 'hover:opacity-100 opacity-60'}`;
+                
+                let symbol = '';
+                if (isClickable && !colFull) {
+                    symbol = info.symbol;
+                    indicator.onclick = () => dropToken(c);
+                } else if (gameState.mode === 'LOCAL_PVE' && gameState.currentPlayer === 2 && !colFull) {
+                     symbol = '...'; // AI thinking
+                } else {
+                    symbol = ' ';
+                }
+
+                indicator.innerHTML = symbol;
+                indicatorsEl.appendChild(indicator);
+            }
+
+            // 2. Render Board Cells
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cellValue = board[r][c];
+                    
+                    const cell = document.createElement('div');
+                    cell.className = 'column-area';
+                    
+                    const hole = document.createElement('div');
+                    hole.className = 'cell-hole';
+
+                    if (cellValue !== 0) {
+                        const playerInfo = PLAYER_INFO[cellValue];
+                        const tokenEl = document.createElement('div');
+                        tokenEl.className = `token ${playerInfo.tokenClass}`;
+                        tokenEl.textContent = playerInfo.symbol;
+                        
+                        // Simple animation trigger for the last move
+                        const isLastMove = gameState.lastMove && gameState.lastMove.r === r && gameState.lastMove.c === c;
+                        if (isLastMove) {
+                            tokenEl.style.transform = `translateY(-${(ROWS - r + 1) * 100}%)`;
+                            setTimeout(() => {
+                                tokenEl.style.transform = 'translateY(0)';
+                            }, 50);
+                        }
+                        
+                        cell.appendChild(tokenEl);
+                    }
+                    
+                    cell.appendChild(hole);
+                    
+                    // Add click handler to the column-area for responsiveness
+                    if (isClickable && board[0][c] === 0) {
+                        cell.onclick = () => dropToken(c);
+                    }
+                    
+                    gridEl.appendChild(cell);
+                }
+            }
+        }
+
+        // --- UI Helper Functions ---
+        function updateSetupStatus(message, color = 'green') {
+            document.getElementById('setup-message').className = `text-center font-semibold text-${color}-600 min-h-[1.5rem] mt-4`;
+            document.getElementById('setup-message').textContent = message;
+        }
+        
+        function showGameOverModal(title, message) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            document.getElementById('game-over-modal').classList.remove('hidden');
+            document.getElementById('game-over-modal').classList.add('flex');
+        }
+    </script>
+</body>
+</html>
